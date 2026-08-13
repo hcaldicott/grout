@@ -118,12 +118,13 @@ static cmd_status_t fdb_show(struct gr_api_client *c, const struct ec_pnode *p) 
 
 	struct gr_table *table = gr_table_new();
 
-	unsigned bridge, mac, vlan, iface, vtep, flags_col, age;
+	unsigned bridge, mac, vlan, iface, vtep, nhg, flags_col, age;
 	bridge = gr_table_column(table, "BRIDGE", GR_DISP_LEFT);
 	mac = gr_table_column(table, "MAC", GR_DISP_LEFT);
 	vlan = gr_table_column(table, "VLAN", GR_DISP_RIGHT | GR_DISP_INT);
 	iface = gr_table_column(table, "IFACE", GR_DISP_LEFT);
 	vtep = gr_table_column(table, "VTEP", GR_DISP_LEFT);
+	nhg = gr_table_column(table, "NHG", GR_DISP_RIGHT | GR_DISP_INT);
 	flags_col = gr_table_column(table, "FLAGS", GR_DISP_STR_ARRAY);
 	age = gr_table_column(table, "AGE", GR_DISP_RIGHT | GR_DISP_INT);
 
@@ -138,6 +139,9 @@ static cmd_status_t fdb_show(struct gr_api_client *c, const struct ec_pnode *p) 
 
 		if (fdb->vtep.af != GR_AF_UNSPEC)
 			gr_table_cell(table, vtep, ADDR_F, ADDR_W(fdb->vtep.af), &fdb->vtep.addr);
+
+		if (fdb->nhg_id != 0)
+			gr_table_cell(table, nhg, "%u", fdb->nhg_id);
 
 		if (fdb_format_flags(flags, sizeof(flags), fdb->flags))
 			gr_table_cell(table, flags_col, "%s", flags);

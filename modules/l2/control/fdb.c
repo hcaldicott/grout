@@ -190,6 +190,7 @@ void fdb_learn_internal(
 		fdb->iface_id = iface_id;
 		fdb->vtep = *vtep;
 		fdb->last_seen = now;
+		fdb->nhg_id = 0;
 
 		if (rte_hash_add_key_with_hash_data(fdb_hash, &key, sig, fdb) < 0) {
 			// no space left in hash

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (c) 2026 Robin Jarry
 
+// clang-format off
+#include <lib/zebra.h>
+// clang-format on
+
 #include "if_map.h"
 #include "l3vni_map.h"
 

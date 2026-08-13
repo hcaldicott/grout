@@ -2,7 +2,11 @@
 // Copyright (c) 2024 Christophe Fontaine, Red Hat
 // Copyright (c) 2025 Maxime Leroy, Free Mobile
 
+// clang-format off
+#include <lib/zebra.h>
+// clang-format on
 #include <lib/queue.h>
+#include <linux/rtnetlink.h>
 
 // clang-format off
 #include <gr_api_client_impl.h>

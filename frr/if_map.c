@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (c) 2025 Christophe Fontaine, Red Hat
 
+// clang-format off
+#include <lib/zebra.h>
+// clang-format on
+
 #include "if_map.h"
 
 #include <gr_infra.h>

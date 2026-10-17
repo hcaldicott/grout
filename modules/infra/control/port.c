@@ -128,8 +128,10 @@ int port_configure(struct iface_info_port *p, uint16_t n_txq_min) {
 	// Guest-facing net_vhost ports have the same requirement: QEMU can send
 	// CHECKSUM_PARTIAL frames when the PMD advertises checksum capability,
 	// but the bridge/VXLAN path has no device that completes the checksum.
-	// Keep both virtual port types on their PMD software-checksum paths.
+	// DPDK reports virtio-user separately from the PCI virtio driver.
+	// Keep these virtual ports on their PMD software-checksum paths.
 	if (strcmp(info.driver_name, "net_virtio") == 0
+	    || strcmp(info.driver_name, "net_virtio_user") == 0
 	    || strcmp(info.driver_name, "net_vhost") == 0)
 		conf.rxmode.offloads = 0;
 

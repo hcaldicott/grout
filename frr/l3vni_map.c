@@ -2,6 +2,8 @@
 // Copyright (c) 2026 Robin Jarry
 
 // clang-format off
+// zebra.h must be the first FRR header: it pulls in config.h and the
+// feature macros the other FRR headers depend on.
 #include <lib/zebra.h>
 // clang-format on
 

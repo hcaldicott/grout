@@ -5,6 +5,9 @@
 Make sure the `main` branch is clean, all CI checks pass and there are no
 pending pull requests that should be included.
 
+Keep the [downstream bug / PR table](upstream-pr-tracking.md) current, including
+merged PRs and local fixes still needing submission or an upstream update.
+
 ## Create the release
 
 Run `make release` from the repository root:

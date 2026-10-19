@@ -10,7 +10,7 @@ Meson package-cache downloads. It creates ignored artifacts under `dist/obs`.
 Upload these files to the unpublished `Grout:Staging:AlmaLinux9.8` project:
 
 - package `frr`: `dist/obs/frr.spec`, `dist/obs/frr-10.7.1.tar.gz`, and the
-  four renamed patches in `dist/obs`;
+  renamed patches referenced by that generated spec (currently three);
 - package `grout`: `dist/obs/grout.spec` and
   `dist/obs/grout-0.19.3.tar.gz`.
 
@@ -18,6 +18,27 @@ OBS builds `frr` first because `grout` requires the resulting `frr-headers`.
 The Grout source archive embeds only the checksum-verified DPDK and libecoli
 release archives required by Meson's offline wrap mode. It does not embed the
 FRR source because FRR is independently packaged and updateable.
+
+The Grout archive is made from `git archive HEAD`, whereas the separate FRR
+spec and patches are copied from the working tree. Commit intended source/wrap
+changes and use a clean, matched checkout before preparing release inputs;
+otherwise the bundle can mix revisions. Do not reuse stale `dist/obs` files or
+assume this checkout's patch baseline equals an already installed package just
+because its FRR version is the same. Review the exact sources/patches, hashes and
+release identity before upload or promotion.
+
+The explicit-VNI-RD retention fix is registered in the FRR10.7,10.8 and master
+Meson wraps, the RPM spec and source preparation. Run its packaging regression:
+
+```sh
+python3 packaging/obs/test-frr-rd-patch.py -v
+```
+
+To include pinned10.8 application checks, pass
+`--frr-10.8-source /absolute/path/to/the/pinned/archive.tar.gz`. The tests check
+registration, real source preparation in a disposable checkout, archive hashes
+and patch application. They do not run FRR/Topogen or qualify a live upgrade;
+actual-daemon and coordinated runtime qualification remain separate gates.
 
 Create production initially with `production-disabled-project.xml`, then upload
 `staging-project.xml` so its manual release target is active. After validating

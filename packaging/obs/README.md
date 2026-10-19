@@ -10,7 +10,8 @@ Meson package-cache downloads. It creates ignored artifacts under `dist/obs`.
 Upload these files to the unpublished `Grout:Staging:AlmaLinux9.8` project:
 
 - package `frr`: `dist/obs/frr.spec`, `dist/obs/frr-10.7.1.tar.gz`, and the
-  renamed patches referenced by that generated spec (currently three);
+  renamed patches referenced by that generated spec (currently three), plus
+  `dist/obs/frr-explicit-rd-smoke.py`;
 - package `grout`: `dist/obs/grout.spec` and
   `dist/obs/grout-0.19.3.tar.gz`.
 
@@ -39,6 +40,14 @@ To include pinned10.8 application checks, pass
 registration, real source preparation in a disposable checkout, archive hashes
 and patch application. They do not run FRR/Topogen or qualify a live upgrade;
 actual-daemon and coordinated runtime qualification remain separate gates.
+
+The FRR RPM now runs the actual-daemon regression during `%check`, against its
+staged `bgpd`, `vtysh` and matching libraries. It checks explicit-equals-auto RD
+retention, repeated configuration, router-ID changes, `no rd` and clean shutdown.
+The daemon has only private sockets: no peers, BGP listener or Zebra connection.
+Startup is bounded to ten seconds; syscall/process diagnostics are retained on
+failure. The packaging regression above checks this wiring but is not a
+substitute for a successful native RPM build or coordinated host replay test.
 
 Create production initially with `production-disabled-project.xml`, then upload
 `staging-project.xml` so its manual release target is active. After validating

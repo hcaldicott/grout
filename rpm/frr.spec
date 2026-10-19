@@ -19,6 +19,7 @@ Summary: Routing daemon
 License: GPL-2.0-or-later AND ISC AND LGPL-2.0-or-later AND BSD-2-Clause AND BSD-3-Clause AND (GPL-2.0-or-later  OR ISC) AND MIT
 URL: http://www.frrouting.org
 Source0: %{name}-%{version}.tar.gz
+Source1: frr-explicit-rd-smoke.py
 Patch0: zebra-route-IPv4-link-local-neighbor-updates-through.patch
 Patch1: bgpd-fix-crash-when-debug-bgp-updates-out-enabled.patch
 Patch2: bgpd-retain-explicit-VNI-RD-matching-auto.patch
@@ -47,6 +48,7 @@ BuildRequires: protobuf-c-compiler
 BuildRequires: protobuf-c-devel
 BuildRequires: python3-devel
 BuildRequires: readline-devel
+BuildRequires: strace
 BuildRequires: systemd-devel
 BuildRequires: systemd-rpm-macros
 
@@ -118,6 +120,11 @@ autoreconf -ivf
 # nested libtool links can close those descriptors before lto-wrapper uses
 # them, so run this control-plane package serially while retaining LTO.
 %make_build -j1 PYTHON=%{__python3}
+
+%check
+# Test the staged daemon and its matching libraries, not libtool wrappers.
+# Private sockets, no peers, BGP listener or kernel route installation.
+%{__python3} %{SOURCE1} --payload-root %{buildroot}
 
 %install
 %make_install

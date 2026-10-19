@@ -42,6 +42,7 @@ tar --no-xattrs -C "$stage" -czf "$dist/grout-$version.tar.gz" "grout-$version"
 cp "$frr" "$dist/frr-10.7.1.tar.gz"
 cp "$repo/rpm/grout.spec" "$dist/grout.spec"
 cp "$repo/rpm/frr.spec" "$dist/frr.spec"
+cp "$repo/packaging/obs/frr-explicit-rd-smoke.py" "$dist/frr-explicit-rd-smoke.py"
 cp "$repo/subprojects/packagefiles/frr/10.7-zebra-route-IPv4-link-local-neighbor-updates-through.patch" \
 	"$dist/zebra-route-IPv4-link-local-neighbor-updates-through.patch"
 cp "$repo/subprojects/packagefiles/frr/10.7-bgpd-fix-crash-when-debug-bgp-updates-out-enabled.patch" \

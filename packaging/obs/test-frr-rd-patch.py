@@ -57,7 +57,8 @@ class FrrRdPatchTests(unittest.TestCase):
         # neither the live dist/obs candidate nor the working tree is changed.
         with tempfile.TemporaryDirectory(prefix="grout-obs-rd-") as tmp:
             fixture = Path(tmp)
-            files = ["packaging/obs/prepare-sources.sh", "rpm/grout.spec", "rpm/frr.spec"]
+            files = ["packaging/obs/prepare-sources.sh", "rpm/grout.spec", "rpm/frr.spec",
+                     "packaging/obs/frr-explicit-rd-smoke.py"]
             files += [str(path.relative_to(REPO)) for path in
                       (REPO / "subprojects/packagefiles/frr").glob("*.patch")]
             for name in files:
@@ -81,6 +82,25 @@ class FrrRdPatchTests(unittest.TestCase):
             self.assertEqual((dist / RPM_PATCH).read_bytes(),
                              (REPO / "subprojects/packagefiles/frr" / PATCH).read_bytes())
             self.assertEqual((dist / "frr.spec").read_bytes(), (REPO / "rpm/frr.spec").read_bytes())
+            self.assertEqual((dist / "frr-explicit-rd-smoke.py").read_bytes(),
+                             (REPO / "packaging/obs/frr-explicit-rd-smoke.py").read_bytes())
+
+    def test_rpm_runs_staged_daemon_regression(self):
+        spec = (REPO / "rpm/frr.spec").read_text()
+        self.assertEqual(spec.count("Source1: frr-explicit-rd-smoke.py\n"), 1)
+        self.assertEqual(spec.count("BuildRequires: strace\n"), 1)
+        check = spec.split("\n%check\n", 1)[1].split("\n%install\n", 1)[0]
+        self.assertIn("%{__python3} %{SOURCE1} --payload-root %{buildroot}", check)
+        smoke = (REPO / "packaging/obs/frr-explicit-rd-smoke.py").read_text()
+        ast.parse(smoke)
+        for contract in (
+            "range(100)", "time.sleep(0.1)", "assert configured() == [automatic]",
+            "assert rd() == automatic and configured() == [automatic]",
+            "assert configured() == [] and rd().startswith('192.0.2.2:')",
+            "assert daemon.returncode == 0", "private-zebra.api",
+            "start_new_session=True", "daemon.wait(timeout=10)",
+        ):
+            self.assertIn(contract, smoke)
 
     def check_pinned_source(self, version, override=None):
         wrap = configparser.ConfigParser()

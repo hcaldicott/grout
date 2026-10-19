@@ -8,7 +8,8 @@ directory = frr-547be302d571e913da10c719e917d648af91fdd7
 patch_directory = frr
 diff_files =
 	frr/10.7-zebra-route-IPv4-link-local-neighbor-updates-through.patch,
-	frr/10.8-zebra-reconcile-EVPN-MH-interface-MACs.patch
+	frr/10.8-zebra-reconcile-EVPN-MH-interface-MACs.patch,
+	frr/10.7-bgpd-retain-explicit-VNI-RD-matching-auto.patch
 
 [provide]
 dependency_names = frr-10.8

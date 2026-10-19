@@ -46,5 +46,7 @@ cp "$repo/subprojects/packagefiles/frr/10.7-zebra-route-IPv4-link-local-neighbor
 	"$dist/zebra-route-IPv4-link-local-neighbor-updates-through.patch"
 cp "$repo/subprojects/packagefiles/frr/10.7-bgpd-fix-crash-when-debug-bgp-updates-out-enabled.patch" \
 	"$dist/bgpd-fix-crash-when-debug-bgp-updates-out-enabled.patch"
+cp "$repo/subprojects/packagefiles/frr/10.7-bgpd-retain-explicit-VNI-RD-matching-auto.patch" \
+	"$dist/bgpd-retain-explicit-VNI-RD-matching-auto.patch"
 
 echo "Prepared OBS sources in $dist"

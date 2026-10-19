@@ -5,7 +5,8 @@ depth = 1
 directory = frr-frr-master
 patch_directory = frr
 diff_files =
-	frr/10.8-zebra-reconcile-EVPN-MH-interface-MACs.patch
+	frr/10.8-zebra-reconcile-EVPN-MH-interface-MACs.patch,
+	frr/10.7-bgpd-retain-explicit-VNI-RD-matching-auto.patch
 
 [provide]
 dependency_names = frr-master

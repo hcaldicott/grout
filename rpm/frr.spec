@@ -21,6 +21,7 @@ URL: http://www.frrouting.org
 Source0: %{name}-%{version}.tar.gz
 Patch0: zebra-route-IPv4-link-local-neighbor-updates-through.patch
 Patch1: bgpd-fix-crash-when-debug-bgp-updates-out-enabled.patch
+Patch2: bgpd-retain-explicit-VNI-RD-matching-auto.patch
 
 BuildRequires: autoconf
 BuildRequires: automake

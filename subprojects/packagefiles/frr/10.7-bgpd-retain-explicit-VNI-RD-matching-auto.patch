@@ -1,0 +1,148 @@
+From dbb6c67d14dd956baa19300a18fb0ac2f6a0fb51 Mon Sep 17 00:00:00 2001
+From: Harrison Caldicott <harrison@itsfubar.com.au>
+Date: Mon, 19 Oct 2026 13:01:27 +1100
+Subject: [PATCH] bgpd: retain explicit VNI RD matching the auto-derived value
+
+An RD that equals the current auto-derived value still needs to become
+explicitly configured. Otherwise it is omitted from the running config and
+changes with the BGP router ID. Only skip an identical RD when it is already
+explicitly configured.
+
+Add a Topogen regression covering configuration persistence, repeated
+configuration, a router-ID change, and returning to the auto-derived RD.
+---
+ bgpd/bgp_evpn_vty.c                            |  4 +-
+ tests/topotests/bgp_evpn_explicit_rd/r1/frr.conf |  7 ++
+ .../test_bgp_evpn_explicit_rd.py                | 93 +++++++++++++++++++
+ 3 files changed, 102 insertions(+), 2 deletions(-)
+
+diff --git a/bgpd/bgp_evpn_vty.c b/bgpd/bgp_evpn_vty.c
+index 00880c1..ff49a68 100644
+--- a/bgpd/bgp_evpn_vty.c
++++ b/bgpd/bgp_evpn_vty.c
+@@ -6779,8 +6779,8 @@ DEFUN (bgp_evpn_vni_rd,
+ 		return CMD_WARNING;
+ 	}
+ 
+-	/* If same as existing value, there is nothing more to do. */
+-	if (bgp_evpn_rd_matches_existing(vpn, &prd))
++	/* A matching auto-derived RD must still become explicitly configured. */
++	if (is_rd_configured(vpn) && bgp_evpn_rd_matches_existing(vpn, &prd))
+ 		return CMD_SUCCESS;
+ 
+ 	/* Configure or update the RD. */
+diff --git a/tests/topotests/bgp_evpn_explicit_rd/r1/frr.conf b/tests/topotests/bgp_evpn_explicit_rd/r1/frr.conf
+new file mode 100644
+index 0000000..d24e520
+--- /dev/null
++++ b/tests/topotests/bgp_evpn_explicit_rd/r1/frr.conf
+@@ -0,0 +1,7 @@
++router bgp 65001
++ bgp router-id 192.0.2.1
++ no bgp default ipv4-unicast
++ address-family l2vpn evpn
++  advertise-all-vni
++ exit-address-family
++exit
+diff --git a/tests/topotests/bgp_evpn_explicit_rd/test_bgp_evpn_explicit_rd.py b/tests/topotests/bgp_evpn_explicit_rd/test_bgp_evpn_explicit_rd.py
+new file mode 100644
+index 0000000..f339a8b
+--- /dev/null
++++ b/tests/topotests/bgp_evpn_explicit_rd/test_bgp_evpn_explicit_rd.py
+@@ -0,0 +1,93 @@
++#!/usr/bin/env python
++# SPDX-License-Identifier: ISC
++"""An explicit L2VNI RD equal to its auto RD must remain explicit and stable."""
++
++import os
++import sys
++
++import pytest
++
++CWD = os.path.dirname(os.path.realpath(__file__))
++sys.path.append(os.path.join(CWD, "../"))
++
++from lib.topogen import Topogen, get_topogen
++
++pytestmark = [pytest.mark.bgpd, pytest.mark.evpn]
++VNI = 1001
++
++
++def build_topo(tgen):
++    tgen.add_router("r1")
++
++
++def setup_module(mod):
++    tgen = Topogen(build_topo, mod.__name__)
++    tgen.start_topology()
++    tgen.gears["r1"].load_frr_config(os.path.join(CWD, "r1", "frr.conf"))
++    tgen.start_router()
++
++
++def teardown_module(_mod):
++    get_topogen().stop_topology()
++
++
++def _configure(router, commands):
++    output = router.vtysh_cmd(
++        "configure terminal\nrouter bgp 65001\n"
++        "address-family l2vpn evpn\n{}\nend".format(commands)
++    )
++    assert "%" not in output, output
++
++
++def _rd(router):
++    return router.vtysh_cmd(
++        "show bgp l2vpn evpn vni {} json".format(VNI), isjson=True
++    )["rd"]
++
++
++def _configured_rd(router):
++    lines = router.vtysh_cmd("show running-config").splitlines()
++    in_vni = False
++    result = []
++    for line in lines:
++        text = line.strip()
++        if text == "vni {}".format(VNI):
++            in_vni = True
++        elif in_vni and text == "exit-vni":
++            break
++        elif in_vni and text.startswith("rd "):
++            result.append(text[3:])
++    return result
++
++
++def test_explicit_rd_equal_to_auto_is_retained():
++    tgen = get_topogen()
++    if tgen.routers_have_failure():
++        pytest.skip(tgen.errors)
++    router = tgen.gears["r1"]
++    # No VXLAN device or peer is needed: exercise the real configured VNI.
++    _configure(router, "vni {}\nexit-vni".format(VNI))
++    auto_rd = _rd(router)
++    assert auto_rd.startswith("192.0.2.1:")
++    assert _configured_rd(router) == []
++
++    _configure(router, "vni {}\nrd {}\nexit-vni".format(VNI, auto_rd))
++    assert _configured_rd(router) == [auto_rd]
++    # Repeating an explicit value remains an idempotent operation.
++    _configure(router, "vni {}\nrd {}\nexit-vni".format(VNI, auto_rd))
++    assert _configured_rd(router) == [auto_rd]
++
++    router.vtysh_cmd(
++        "configure terminal\nrouter bgp 65001\n"
++        "bgp router-id 192.0.2.2\nend"
++    )
++    assert _rd(router) == auto_rd
++    assert _configured_rd(router) == [auto_rd]
++
++    _configure(router, "vni {}\nno rd {}\nexit-vni".format(VNI, auto_rd))
++    assert _configured_rd(router) == []
++    assert _rd(router).startswith("192.0.2.2:")
++
++
++if __name__ == "__main__":
++    sys.exit(pytest.main(["-s"] + sys.argv[1:]))
+-- 
+2.51.0
+

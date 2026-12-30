@@ -1290,8 +1290,8 @@ done
 for index in 1 2 3; do
 	for peer in 1 2 3; do
 		if [ "$peer" -ne "$index" ]; then
-			if ! grcli -s "$tmp/grout$index.sock" \
-					ping "${vteps[$((peer - 1))]}" count 1 delay 10; then
+			if ! ip netns exec "${nodes[$((index - 1))]}" \
+				ping -c1 -W1 -n "${vteps[$((peer - 1))]}"; then
 				dump_diagnostics
 				exit 1
 			fi

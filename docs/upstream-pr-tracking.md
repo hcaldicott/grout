@@ -26,13 +26,13 @@ with the bundled DPDK 26.11 and FRR 10.8 snapshot.
 
 | Change | Local branch | Next validation |
 | --- | --- | --- |
-| Enforce port TX MTU, including vhost-user | `review/port-tx-mtu` | Extracted the two MTU commits from `fix/port-tx-mtu` into one commit on upstream. The Linux build and all 21 unit suites passed. Re-run the vhost checks against this baseline. Earlier isolated-lab results cover 1400-byte acceptance and oversize drops. |
+| Enforce port TX MTU, including vhost-user | `review/port-tx-mtu` | Extracted the two MTU commits into one commit on upstream. The Linux build and all 21 unit suites passed. Re-run the vhost checks against this baseline. Earlier isolated-lab results cover 1400-byte acceptance and oversize drops. |
 | Keep static and external FDB entries over a stale learn | `evpn-mh-protodown` | A worker that missed an address can replace the entry the control plane has just inserted. Fixed with a grace period and a recheck after insertion, without a lock. Extract onto upstream `main` as its own commit. Measure bulk MAC installation from FRR first, as each new entry waits for one grace period. |
 | Release HW filter references of replaced FDB entries | `evpn-mh-protodown` | References leak when an address is learned again before its deleted entry is reclaimed. Introduced by the deferred reclamation in #823. Extract onto upstream `main` as its own commit. |
 | Withdraw learned FDB entries on link down | `fix/fdb-link-down` | The rebased bridge smoke test passed learned-MAC withdrawal and confirmed static-entry retention on a different port. Confirm static and external FDB entries survive on the affected port in the standalone PR validation. |
 | FRR replay marker and timeout recovery | `fix/frr-replay` | Reproduce the marker failure against the current startup and sweep logic. Keep the marker fix and timeout policy independently reviewable. |
 | Drain control TAP/TUN on packet pool exhaustion | `fix/pool-exhaustion` | Extract `164f1a30` and adapt it to the current allocation and rate-limited logging paths. The trace change is already upstream. |
-| `net_virtio_user` software checksum policy | `fix/virtio-user-checksum-policy` | Carried the checksum policy and its smoke case into the rebased integration branch. Verify on a host with `/dev/vhost-net`. Compare with [#776](https://github.com/DPDK/grout/pull/776) and [#756](https://github.com/DPDK/grout/issues/756). |
+| `net_virtio_user` software checksum policy | `evpn-mh-protodown` (`34aee017`) | Carried the checksum policy and its smoke case into the rebased integration branch. Verify on a host with `/dev/vhost-net`. Compare with [#776](https://github.com/DPDK/grout/pull/776) and [#756](https://github.com/DPDK/grout/issues/756). |
 
 ## EVPN-MH feature series
 

@@ -18,6 +18,28 @@ carrier-facing ports remain bound to DPDK for the complete datapath.
 
 ## Evidence collected
 
+### Rebased baseline
+
+Validated on 30 December 2026 at `e93c2713`, based on Grout upstream `main`
+`6d33139b`. The lab used AlmaLinux 9 aarch64, GCC 15.2.1, bundled DPDK 26.11
+and the pinned FRR 10.8 development snapshot.
+
+| Check | Result |
+| --- | --- |
+| Linux build | Grout, `grcli`, bundled FRR and `dplane_grout.so` built with warnings treated as errors. |
+| Unit and packaging checks | All 22 Meson unit suites and five OBS/FRR patch checks passed. |
+| Focused namespace smoke tests | Bridge FDB link-down, native VLAN bridging and L2 nexthop groups passed. |
+| Three-node IPv4 EVPN-MH dataplane | Passed with one stress cycle. Covered DF changes, split horizon, backup nexthops, all-active withdrawal and recovery, bgpd and Zebra restarts, full FRR restarts and bridge-port cleanup after ES removal. |
+| Pending runtime coverage | IPv6 underlay, virtio-user checksums and the six FDB regression cases from [#778](https://github.com/DPDK/grout/pull/778). |
+
+The rebased dataplane uses upstream multi-writer FDB operations and deferred
+QSBR reclamation with the bundled DPDK hash fixes. The passing bridge and
+EVPN-MH tests establish functional coverage on that implementation. Targeted
+confirmation of the original concurrent-learning and reclamation cases is
+pending. [Upstream hash fixes](https://github.com/DPDK/grout/pull/823)
+
+### Earlier prototype evidence
+
 The initial three-node functional lab uses three independent Grout and FRR
 instances, Linux network namespaces for isolation, TAP-backed DPDK ports and a
 Linux bridge as the underlay. It is sufficient for control-plane and functional
@@ -48,10 +70,10 @@ dataplane development; it does not represent physical NIC performance.
 | FRR daemon/stack restart | Prototype pass | bgpd-only, Zebra-triggered dependency restart, and full stop/start on remote and carrier-facing PEs restore EVPN peers, provider subscription, FDB/NHG state, bridge policy and reachability. |
 | Live migration | Untested | Requires the completed all-active dataplane and a migration-compatible VM attachment, normally vhost-user rather than a directly assigned VF. |
 
-FRR 10.6.1 already calculates the EVPN-MH control-plane state. The bundled
-prototype closes a narrow but important FRR gap: `zebra_evpn_mh.c` normally calls
+FRR 10.6.1 calculated the EVPN-MH control-plane state. The original
+prototype closed an FRR dataplane gap: `zebra_evpn_mh.c` called
 `kernel_upd_mac_nh()`, `kernel_del_mac_nh()`, `kernel_upd_mac_nhg()` and
-`kernel_del_mac_nhg()` directly for L2 nexthops and groups. The patch queues
+`kernel_del_mac_nhg()` directly for L2 nexthops and groups. The prototype patch queued
 those objects through the dataplane abstraction while retaining Linux
 `NHA_FDB` encoding.
 
@@ -91,20 +113,17 @@ Acceptance criteria:
 
 ### 2. Route EVPN L2 nexthops through the FRR dataplane API
 
-Status: prototype tested; upstream-quality tests and review required.
+Status: FRR dataplane operations merged and integrated on the rebased branch.
 
-Patch FRR so L2 FDB nexthop and MAC-ECMP group install/delete operations are
-queued to dataplane providers instead of calling netlink directly. Preserve
-the Linux provider behaviour, including `NHA_FDB`, and expose the L2 nexthop
-ID, VTEP address and group members to non-kernel providers.
+The Grout provider consumes FRR's `DPLANE_OP_NH_FDB_INSTALL` and
+`DPLANE_OP_NH_FDB_DELETE` operations from the 10.8 development line. These
+operations carry L2 VTEP nexthops and MAC-ECMP groups through the generic
+dataplane API. [FRR dataplane changes](https://github.com/FRRouting/frr/pull/23056)
 
-The working prototype reuses ordinary `DPLANE_OP_NH_*`, preserves FRR's
-L2-typed IDs, and adds `NHA_FDB` in the Linux encoder. It deliberately avoids a
-Grout-only callback inside FRR. Before proposing it upstream, add focused FRR
-tests for IPv4 and IPv6 VTEPs, groups, deletes and the Linux netlink encoding.
-The Grout integration harness now covers rejected typed-L2 install/delete
-results and a timed-out L2 install during partial replay. An FRR-native
-mock-provider topotest and superseded-operation coverage remain.
+The Grout integration harness covers rejected typed-L2 installs and deletes and
+a timed-out L2 install during partial replay. Remaining work includes
+FRR-native provider coverage and upstream review of the interface-linked MAC
+reconciliation patch. [FRR MAC reconciliation PR](https://github.com/FRRouting/frr/pull/23766)
 
 Acceptance criteria:
 
@@ -284,19 +303,16 @@ qualification.
 
 ## Immediate work queue
 
-1. Extend the passing L2 lifecycle smoke coverage with FDB/NHG concurrent
+1. Confirm the [#778](https://github.com/DPDK/grout/pull/778) regression cases
+   against upstream [#823](https://github.com/DPDK/grout/pull/823) before
+   withdrawing the draft. Extend L2 lifecycle coverage with concurrent FDB/NHG
    replacement and sanitizer stress.
-2. Add FRR-native tests for typed L2 NH/NHG add/replace/delete, delete-failure
-   results and Linux netlink encoding, then prepare the patch for upstream
-   review. The Grout integration harness already covers rejected installs.
-3. Add bridge-port restart and delete-ordering smoke tests, then prepare the API
-   and dataplane changes for upstream review.
-4. Harden the protodown prototype with repeated failure loops and provider/API
-   unit coverage suitable for upstream review.
-5. Add a namespace-aware FRR phased-restart wrapper, then extend convergence
-   through carrier-link, underlay and daemon restart cases before beginning the
-   VM migration phase.
-6. Add synthetic bridge-VLAN add/update/delete tests and complete bounded
+2. Extract the L2 VTEP nexthop and MAC ECMP PRs, then follow the remaining
+   [upstream feature series](upstream-pr-tracking.md#evpn-mh-feature-series).
+3. Repeat IPv6-underlay and virtio-user runtime validation on the rebased
+   baseline. Extend protodown and restart coverage through longer failure
+   cycles and Grout restart before beginning the VM migration phase.
+4. Add synthetic bridge-VLAN add/update/delete tests and complete bounded
    allocation beyond the current fail-closed single synthetic VLAN.
 
 HASH-001 and META-001 are complete. Ethernet-framed EVPN, VXLAN and RSS-mode

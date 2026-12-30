@@ -3,11 +3,15 @@
 Checked 30 December 2026 against Grout upstream `main` at `6d33139b`.
 The all-active EVPN multihoming series tracks [Grout issue #698](https://github.com/DPDK/grout/issues/698).
 
+EVPN-MH was rebased onto this upstream commit and validated on AlmaLinux 9
+with the bundled DPDK 26.11 and FRR 10.8 snapshot.
+[Rebased baseline and test coverage](evpn-mh-development.md#rebased-baseline)
+
 ## Submitted changes
 
 | Change | PR | Status |
 | --- | --- | --- |
-| Concurrent FDB learning / QSBR self-deadlock | [#778](https://github.com/DPDK/grout/pull/778) | Draft with changes requested. Upstream [#823](https://github.com/DPDK/grout/pull/823) merged DPDK hash fixes, corrected multi-writer operations and moved the FDB to deferred QSBR reclamation. Re-run the regression against upstream before withdrawing the lock-based draft. |
+| Concurrent FDB learning / QSBR self-deadlock | [#778](https://github.com/DPDK/grout/pull/778) | Draft with changes requested. The EVPN-MH branch uses the implementation merged in [#823](https://github.com/DPDK/grout/pull/823). The rebase passed functional tests. Confirmation for the six #778 FDB regression cases is pending before withdrawing the draft. |
 | Tagged ingress on native bridge parents | [#777](https://github.com/DPDK/grout/pull/777) | Merged. The upstream version preserves unmatched tags on bridge ports for transparent switching. Carry that behavior forward when extracting EVPN-MH. |
 | Guest-enabled vhost queues | [#729](https://github.com/DPDK/grout/pull/729) | Merged, including TX queue reporting. |
 | Bundled FRR build on AlmaLinux 9 | [#727](https://github.com/DPDK/grout/pull/727) | Draft. Local `review/frr-alma9-build` is based on current upstream and addresses the requested include formatting. Bundled FRR 10.7.1 and `dplane_grout.so` build on AlmaLinux 9 aarch64 with GCC 15.2.1 and DPDK 26.11. Update the draft and rerun upstream CI. |
@@ -23,7 +27,7 @@ The all-active EVPN multihoming series tracks [Grout issue #698](https://github.
 | Change | Local branch | Next validation |
 | --- | --- | --- |
 | Enforce port TX MTU, including vhost-user | `review/port-tx-mtu` | Extracted the two MTU commits from `fix/port-tx-mtu` into one commit on upstream. The Linux build and all 21 unit suites passed. Re-run the vhost checks against this baseline. Earlier isolated-lab results cover 1400-byte acceptance and oversize drops. |
-| Withdraw learned FDB entries on link down | `fix/fdb-link-down` | Update the smoke test for the current bridge code after #823. Verify that learned MACs are withdrawn and static and external FDB entries survive. |
+| Withdraw learned FDB entries on link down | `fix/fdb-link-down` | The rebased bridge smoke test passed learned-MAC withdrawal and confirmed static-entry retention on a different port. Confirm static and external FDB entries survive on the affected port in the standalone PR validation. |
 | FRR replay marker and timeout recovery | `fix/frr-replay` | Reproduce the marker failure against the current startup and sweep logic. Keep the marker fix and timeout policy independently reviewable. |
 | Drain control TAP/TUN on packet pool exhaustion | `fix/pool-exhaustion` | Extract `164f1a30` and adapt it to the current allocation and rate-limited logging paths. The trace change is already upstream. |
 | `net_virtio_user` software checksum policy | `fix/virtio-user-checksum-policy` | Carried the checksum policy and its smoke case into the rebased integration branch. Verify on a host with `/dev/vhost-net`. Compare with [#776](https://github.com/DPDK/grout/pull/776) and [#756](https://github.com/DPDK/grout/issues/756). |

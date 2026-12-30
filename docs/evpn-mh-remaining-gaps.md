@@ -37,7 +37,7 @@ This backlog complements:
 | HASH-001 | Grout-owned canonical flow-hash metadata | P0 | Complete | Removes misuse of NIC RSS metadata and guarantees one flow decision across EVPN, VXLAN, underlay ECMP and LACP. |
 | LIFE-001 | L2 NH/NHG lifecycle and failure injection | P0 | Prototype with timeout/partial-replay smoke coverage | Ordering/type invariants, rejection, timeout, fail-closed partial state and repair pass; sanitizer and broader concurrent replacement stress remain. |
 | RESTART-001 | FRR/Zebra/Grout restart reconciliation | P0 | Prototype with daemon and stack-restart coverage | bgpd-only, Zebra dependency restart, and both full-stack replay cases pass; Grout restart and release-duration storms remain. |
-| FRR-001 | Upstream FRR dataplane abstraction changes | P0 | Prototype | The project carries an FRR 10.6.1 fork and rebase burden. |
+| FRR-001 | FRR dataplane integration and MAC reconciliation | P0 | Dataplane operations merged for FRR 10.8 | Grout consumes the upstream operations. Interface-linked MAC reconciliation remains under review. |
 | MIG-001 | Migration-compatible VM attachment | P0 | Open | Seamless migration cannot be claimed until vhost-user reconnect and switchover are validated. |
 | VLAN-001 | General bridge-domain/VLAN representation | P1 | Constrained | The current single synthetic VLAN is safe but cannot represent general tagged services. |
 | META-001 | Audit direct `m->hash.rss` consumers | P1 | Complete | L3-framed consumers use the canonical getter and local producers seed Grout-owned metadata. |
@@ -295,6 +295,12 @@ harness also injects a one-shot `ETIMEDOUT` during Zebra replay, verifies that
 unresolved FDB/NHG state is fail-closed, and proves a subsequent clean replay
 repairs the two-member graph without static entries.
 
+The rebased IPv4 lab passed all-active withdrawal and recovery with upstream
+multi-writer FDB updates and deferred QSBR reclamation. Direct confirmation
+of the original concurrent-learning and reclamation cases remains a separate
+validation item for [#778](https://github.com/DPDK/grout/pull/778), alongside
+broader FDB/NHG replacement stress. [Rebased lab evidence](evpn-mh-development.md#rebased-baseline)
+
 #### Acceptance tests
 
 - Invalid or incomplete state fails closed without a stale pointer or crash.
@@ -321,7 +327,8 @@ when built against FRR >= 10.8, so EVPN-MH is not supported with older FRR.
 
 #### Remaining work
 
-- Upstream the MAC reconciliation patch, which is not part of FRR 10.8.
+- Upstream the MAC reconciliation patch and confirm attach, detach and bypass
+  coverage against FRR master. [FRR #23766](https://github.com/FRRouting/frr/pull/23766)
 
 ## Workstream 5: reconciliation and restart
 

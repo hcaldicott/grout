@@ -1,20 +1,35 @@
-# Grout bug / PR tracker
+# Grout upstream PR tracker
 
-Checked 18 October 2026. Includes all 9 PRs submitted by `hcaldicott` to
-`DPDK/grout`, including merged work, plus identified bugs still needing a PR.
-Update this table when a bug is found or its PR status changes.
+Checked 30 December 2026 against Grout upstream `main` at `6d33139b`.
+The all-active EVPN multihoming series tracks [Grout issue #698](https://github.com/DPDK/grout/issues/698).
 
-| Bug / change | PR | Status / action |
+## Submitted changes
+
+| Change | PR | Status |
 | --- | --- | --- |
-| Tagged ingress on native bridge parents can crash Grout | [#777](https://github.com/DPDK/grout/pull/777) | **Open** — already submitted; do not duplicate. |
-| Use only vhost queues enabled by the guest | [#729](https://github.com/DPDK/grout/pull/729) | **Open** — follow review; check downstream changes before updating. |
-| Bundled FRR build on AlmaLinux 9 | [#727](https://github.com/DPDK/grout/pull/727) | **Open** — follow review. |
-| Trace-copy abandon-path test coverage | [#726](https://github.com/DPDK/grout/pull/726) | **Merged** — PR sorted. |
-| Connected routes lost during protocol replay | [#703](https://github.com/DPDK/grout/pull/703) | **Merged** — PR sorted. |
-| Unsupported all-multicast mode handling | [#702](https://github.com/DPDK/grout/pull/702) | **Merged** — PR sorted. |
-| Flow hashing on ports without RSS | [#701](https://github.com/DPDK/grout/pull/701) | **Open** — check against downstream flow-hash changes before updating. |
-| Trace pool exhaustion can spin | [#700](https://github.com/DPDK/grout/pull/700) | **Merged** — PR sorted. |
-| Bond MAC changes when attaching members | [#699](https://github.com/DPDK/grout/pull/699) | **Merged** — PR sorted. |
-| Concurrent FDB learning / QSBR deadlock | Not submitted; local fix `75621a89`, standalone candidate `4ff672fd` | **Needs PR** — review/test and submit the focused fix. |
-| `net_virtio_user` missing from checksum negotiation policy | Local fix `1bc560f8`; related [#776](https://github.com/DPDK/grout/pull/776) / [#756](https://github.com/DPDK/grout/issues/756) | **Needs upstream follow-up / release review** — `29abb611` currently omits the virtio-user case again (source diff, not a new live-failure test); retain/reapply the fix when preparing that release. #776 is another author's PR and is not verified to cover our fix. |
-| Vhost-user L2 port MTU is not enforced (OVS-DPDK parity gap) | No PR submitted; local `722fa781` plus fixture correction `6a18f541` on `fix/port-tx-mtu` | **Local fix isolated-lab qualified; needs focused PR and release qualification** — E61 reproduces on current signed candidate source `1bc560f8`; patched Grout passes22 groups/30 vhost checks, including1400 fit,1401/1500 drops with counter, revert and interrupted updates. No driver filter/offload override. MTU/vhost issue/PR searches found no exact existing fix (not exhaustive). Signed x86_64/native rollout remains unqualified; live opt-in stays off. |
+| Concurrent FDB learning / QSBR self-deadlock | [#778](https://github.com/DPDK/grout/pull/778) | Draft with changes requested. Upstream [#823](https://github.com/DPDK/grout/pull/823) merged DPDK hash fixes, corrected multi-writer operations and moved the FDB to deferred QSBR reclamation. Re-run the regression against upstream before withdrawing the lock-based draft. |
+| Tagged ingress on native bridge parents | [#777](https://github.com/DPDK/grout/pull/777) | Merged. The upstream version preserves unmatched tags on bridge ports for transparent switching. Carry that behavior forward when extracting EVPN-MH. |
+| Guest-enabled vhost queues | [#729](https://github.com/DPDK/grout/pull/729) | Merged, including TX queue reporting. |
+| Bundled FRR build on AlmaLinux 9 | [#727](https://github.com/DPDK/grout/pull/727) | Draft. Local `review/frr-alma9-build` is based on current upstream and addresses the requested include formatting. Bundled FRR 10.7.1 and `dplane_grout.so` build on AlmaLinux 9 aarch64 with GCC 15.2.1 and DPDK 26.11. Update the draft and rerun upstream CI. |
+| Trace-copy abandon-path coverage | [#726](https://github.com/DPDK/grout/pull/726) | Merged. |
+| Connected routes across protocol replay | [#703](https://github.com/DPDK/grout/pull/703) | Merged. |
+| Unsupported all-multicast mode | [#702](https://github.com/DPDK/grout/pull/702) | Merged. |
+| Flow hashing on ports without RSS | [#701](https://github.com/DPDK/grout/pull/701) | Merged. Use the upstream flow-hash implementation as the base for MAC ECMP. |
+| Trace pool exhaustion | [#700](https://github.com/DPDK/grout/pull/700) | Merged. |
+| Preserve configured bond MAC | [#699](https://github.com/DPDK/grout/pull/699) | Merged. |
+
+## Local changes awaiting upstream review
+
+| Change | Local branch | Next validation |
+| --- | --- | --- |
+| Enforce port TX MTU, including vhost-user | `review/port-tx-mtu` | Extracted the two MTU commits from `fix/port-tx-mtu` into one commit on upstream. The Linux build and all 21 unit suites passed. Re-run the vhost checks against this baseline. Earlier isolated-lab results cover 1400-byte acceptance and oversize drops. |
+| Withdraw learned FDB entries on link down | `fix/fdb-link-down` | Update the smoke test for the current bridge code after #823. Verify that learned MACs are withdrawn and static and external FDB entries survive. |
+| FRR replay marker and timeout recovery | `fix/frr-replay` | Reproduce the marker failure against the current startup and sweep logic. Keep the marker fix and timeout policy independently reviewable. |
+| Drain control TAP/TUN on packet pool exhaustion | `fix/pool-exhaustion` | Extract `164f1a30` and adapt it to the current allocation and rate-limited logging paths. The trace change is already upstream. |
+| `net_virtio_user` software checksum policy | `fix/virtio-user-checksum-policy` | Adapt `1bc560f8` to current port setup and verify with the virtio-user smoke case. Compare with [#776](https://github.com/DPDK/grout/pull/776) and [#756](https://github.com/DPDK/grout/issues/756). |
+
+## EVPN-MH feature series
+
+1. Start on current upstream with L2 VTEP nexthops (`158399ac`). Resolve the API version conflict and carry forward the relevant ownership and lifecycle tests. Add FDB group forwarding and MAC ECMP (`72260dd1`) on top.
+2. Extract synthetic VLAN metadata (`16943fa4`) and adapt the provider to FRR's upstream FDB nexthop operations (`2daf1213`). [FRR #23056](https://github.com/FRRouting/frr/pull/23056) is merged and provides those operations in the FRR 10.8 development line.
+3. Follow with bridge DF and split horizon (`300db703`), then LACP member protodown (`7cd3ad2e`, `9774766c`), each with its focused smoke coverage. [FRR #23766](https://github.com/FRRouting/frr/pull/23766) is still open and conflicts with FRR master. Update it and confirm MAC withdrawal and relearning across ES attach, detach, and bypass.

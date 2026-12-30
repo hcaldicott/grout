@@ -31,7 +31,7 @@ and the pinned FRR 10.8 development snapshot.
 | Focused namespace smoke tests | Bridge FDB link-down, native VLAN bridging and L2 nexthop groups passed. |
 | Three-node IPv4 EVPN-MH dataplane | Passed with one stress cycle. Covered DF changes, split horizon, backup nexthops, all-active withdrawal and recovery, bgpd and Zebra restarts, full FRR restarts and bridge-port cleanup after ES removal. |
 | Three-node IPv6 EVPN-MH dataplane | Passed with one stress cycle. |
-| L2 and EVPN smoke tests | 17 of 23 passed with the FDB fixes, including all bridge and VXLAN tests. Five need VRF support, which the Docker kernel lacks. `evpn_neigh_suppress_frr` fails with and without the FDB fixes and has not been compared with upstream. |
+| L2 and EVPN smoke tests | 18 of 23 passed with the FDB and bridge-SVI fixes, including all bridge and VXLAN tests and `evpn_neigh_suppress_frr`. The other five need VRF support, which the Docker kernel lacks. |
 | Pending runtime coverage | Virtio-user checksums and the VRF-dependent EVPN tests. |
 
 The rebased dataplane uses upstream multi-writer FDB operations and deferred
@@ -107,9 +107,17 @@ Acceptance criteria:
 
 Status: prototype tested, implementation incomplete.
 
-Present each VLAN-abstracted Grout bridge domain to FRR as a VLAN-aware bridge
-with one synthetic access VLAN. Report that VLAN on its VXLAN and bridge-member
-interfaces, and translate it back to VLAN 0 at the Grout FDB API boundary.
+Present each VLAN-abstracted Grout bridge domain to FRR as a VLAN-unaware
+bridge. A Grout bridge is its own SVI, and Zebra only looks for the SVI on the
+bridge itself when the bridge is VLAN-unaware. Marking it VLAN-aware leaves the
+VNI without an SVI and disables ARP/ND suppression.
+
+Still report one synthetic access VLAN on the VXLAN and bridge-member
+interfaces, because Zebra needs it to create the ES-EVI. Translate it back to
+VLAN 0 at the Grout FDB API boundary. That boundary accepts both VLAN 0, which
+Zebra uses for remote MACs, and the synthetic VLAN, which it uses for local ES
+MACs and FDB reads.
+
 Use one constant synthetic VLAN per bridge namespace rather than deriving a
 VLAN from the Grout interface ID, which may exceed 4094.
 
@@ -119,6 +127,23 @@ Acceptance criteria:
 - A local ES reports the expected VNI and ES-EVI.
 - Type-1 per-ES and per-EVI routes are advertised.
 - Ordinary EVPN MAC learning and traffic continue to pass.
+- Zebra reports the bridge as the SVI of its L2VNI, and ARP/ND suppression
+  works.
+
+Known gaps, reproduced with the bridge marked either VLAN-aware or
+VLAN-unaware:
+
+- After Grout is killed and its configuration recreated, `show evpn vni` is
+  empty. The cause is not known. Investigate this first.
+- A member moved directly between bridges keeps its ES-EVI on the old VNI.
+- A bond that leaves a bridge and rejoins is missing from the broadcast domain.
+- Deleting a second VXLAN from a bridge removes the bridge's L2VNI from FRR.
+- A bridge domain created while the bridge is down has no SVI after the bridge
+  comes up. The SVI MAC also stays advertised while the bridge is down.
+
+L3VNI, symmetric routing and graceful restart have not been tested with the
+VLAN-unaware setting, nor have FRR 10.5 and 10.6. No dedicated test covers FDB
+reads that request the synthetic VLAN.
 
 ### 2. Route EVPN L2 nexthops through the FRR dataplane API
 
@@ -313,8 +338,8 @@ qualification.
 ## Immediate work queue
 
 1. Submit the [FDB follow-up fixes](upstream-pr-tracking.md#local-changes-awaiting-upstream-review)
-   and investigate the `evpn_neigh_suppress_frr` failure. Extend L2 lifecycle coverage with concurrent FDB/NHG
-   replacement and sanitizer stress.
+   and investigate the empty VNI list after a Grout crash. Extend L2 lifecycle
+   coverage with concurrent FDB/NHG replacement and sanitizer stress.
 2. Extract the L2 VTEP nexthop and MAC ECMP PRs, then follow the remaining
    [upstream feature series](upstream-pr-tracking.md#evpn-mh-feature-series).
 3. Repeat virtio-user and VRF-dependent runtime validation on the rebased

@@ -30,6 +30,6 @@ The all-active EVPN multihoming series tracks [Grout issue #698](https://github.
 
 ## EVPN-MH feature series
 
-1. Start on current upstream with L2 VTEP nexthops (`158399ac`). Resolve the API version conflict and carry forward the relevant ownership and lifecycle tests. Add FDB group forwarding and MAC ECMP (`72260dd1`) on top.
-2. Extract synthetic VLAN metadata (`16943fa4`) and adapt the provider to FRR's upstream FDB nexthop operations (`2daf1213`). [FRR #23056](https://github.com/FRRouting/frr/pull/23056) is merged and provides those operations in the FRR 10.8 development line.
-3. Follow with bridge DF and split horizon (`300db703`), then LACP member protodown (`7cd3ad2e`, `9774766c`), each with its focused smoke coverage. [FRR #23766](https://github.com/FRRouting/frr/pull/23766) is still open and conflicts with FRR master. Update it and confirm MAC withdrawal and relearning across ES attach, detach, and bypass.
+1. Start with L2 VTEP nexthops (`a2d5a170`) and FDB group forwarding and MAC ECMP (`3f9c9fea`). The rebased integration branch also contains upstream-compatible group reference accounting and lifecycle tests.
+2. Extract synthetic VLAN metadata (`582d33cd`) and adapt the provider to FRR's upstream FDB nexthop operations (`f2d7a155`). [FRR #23056](https://github.com/FRRouting/frr/pull/23056) is merged and provides those operations in the FRR 10.8 development line.
+3. Follow with bridge DF and split horizon (`4df8379c`), then LACP member protodown (`56a217b4`, `8754dd54`), each with its focused smoke coverage. [FRR #23766](https://github.com/FRRouting/frr/pull/23766) is still open and conflicts with FRR master. Update it and confirm MAC withdrawal and relearning across ES attach, detach, and bypass.

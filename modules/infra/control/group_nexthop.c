@@ -93,8 +93,8 @@ static void group_reta_distribute(
 }
 
 static void group_iface_status_cb(struct nexthop *nh, void *priv) {
-	struct nexthop_info_group *group;
 	struct nexthop_group_state *state;
+	struct nexthop_info_group *group;
 	const struct iface *iface = priv;
 
 	if (nh->type != GR_NH_T_GROUP)
@@ -110,7 +110,9 @@ static void group_iface_status_cb(struct nexthop *nh, void *priv) {
 			continue;
 		atomic_store_explicit(&group->state, NULL, memory_order_release);
 		rte_rcu_qsbr_synchronize(gr_datapath_rcu(), RTE_QSBR_THRID_INVALID);
-		group_reta_distribute(state->n_members, state->reta_size, state->members, state->reta);
+		group_reta_distribute(
+			state->n_members, state->reta_size, state->members, state->reta
+		);
 		atomic_store_explicit(&group->state, state, memory_order_release);
 		return;
 	}

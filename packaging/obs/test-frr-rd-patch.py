@@ -72,13 +72,15 @@ class FrrRdPatchTests(unittest.TestCase):
                 "-c", "core.hooksPath=/dev/null", "commit", "-qm", "Test fixture", cwd=fixture)
             cache = fixture / "subprojects/packagecache"
             cache.mkdir(parents=True)
-            for name in ("dpdk-25.11.4.tar.xz", "libecoli-0.11.6.tar.gz", "frr-10.7.1.tar.gz"):
+            for name in ("dpdk-26.11.tar.xz", "libecoli-0.11.6.tar.gz", "frr-10.7.1.tar.gz"):
                 source = REPO / "subprojects/packagecache" / name
                 if not source.is_file():
                     self.skipTest(f"verified source archive unavailable: {source}")
                 os.symlink(source, cache / name)
-            run("sh", "packaging/obs/prepare-sources.sh", cwd=fixture)
+            run("env", "GROUT_RPM_VERSION=0.19.3", "sh", "packaging/obs/prepare-sources.sh", cwd=fixture)
             dist = fixture / "dist/obs"
+            sources = run("tar", "-tf", str(dist / "grout-0.19.3.tar.gz")).splitlines()
+            self.assertIn("grout-0.19.3/subprojects/packagecache/dpdk-26.11.tar.xz", sources)
             self.assertEqual((dist / RPM_PATCH).read_bytes(),
                              (REPO / "subprojects/packagefiles/frr" / PATCH).read_bytes())
             self.assertEqual((dist / "frr.spec").read_bytes(), (REPO / "rpm/frr.spec").read_bytes())

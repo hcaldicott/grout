@@ -167,8 +167,7 @@ diff --git a/tests/topotests/bgp_evpn_mh/test_evpn_mh.py b/tests/topotests/bgp_e
  from functools import partial
  
  import pytest
-@@ -1273,6 +1274,159 @@
-         config_svi(origin, svi_ips.get(origin_name))
+@@ -1274,5 +1275,158 @@
  
  
 +@pytest.mark.parametrize(

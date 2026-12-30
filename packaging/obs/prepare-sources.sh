@@ -24,11 +24,11 @@ verify_source() {
 	fi
 }
 
-dpdk="$repo/subprojects/packagecache/dpdk-25.11.4.tar.xz"
+dpdk="$repo/subprojects/packagecache/dpdk-26.11.tar.xz"
 ecoli="$repo/subprojects/packagecache/libecoli-0.11.6.tar.gz"
 frr="$repo/subprojects/packagecache/frr-10.7.1.tar.gz"
 
-verify_source 50272f214b2e7fd23dc9b6b4d5408b54798021b19611339298784faa5a189b43 "$dpdk"
+verify_source 392b7be5d830ecd6842ce12f5dbd530f8211c20efebc65e7992dfe15ee32ed33 "$dpdk"
 verify_source bd4499f4d9944f357e44ba07f991639475051c044ee87b11cfa6959b8764ac43 "$ecoli"
 verify_source 6aaf9d89deb94eeda6acceaa6fe48d8cd365d0908231e58f628538ff49696fc4 "$frr"
 

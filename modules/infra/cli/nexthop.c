@@ -270,13 +270,17 @@ static struct cli_nexthop_formatter group_formatter = {
 	.fill_object = fill_object_group,
 };
 
-static void add_columns_l2(struct gr_table *table) {
-	gr_table_column(table, "VTEP", GR_DISP_LEFT);
+enum {
+	L2_COL_VTEP,
+};
+
+static void add_columns_l2(struct gr_table *table, unsigned *cols) {
+	cols[L2_COL_VTEP] = gr_table_column(table, "VTEP", GR_DISP_LEFT);
 }
 
-static void fill_table_l2(struct gr_table *table, unsigned start_col, const void *info) {
+static void fill_table_l2(struct gr_table *table, const unsigned *cols, const void *info) {
 	const struct gr_nexthop_info_l2 *l2 = info;
-	gr_table_cell(table, start_col, ADDR_F, ADDR_W(l2->vtep.af), &l2->vtep.addr);
+	gr_table_cell(table, cols[L2_COL_VTEP], ADDR_F, ADDR_W(l2->vtep.af), &l2->vtep.addr);
 }
 
 static void fill_object_l2(struct gr_object *o, const void *info) {

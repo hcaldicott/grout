@@ -26,7 +26,7 @@ The all-active EVPN multihoming series tracks [Grout issue #698](https://github.
 | Withdraw learned FDB entries on link down | `fix/fdb-link-down` | Update the smoke test for the current bridge code after #823. Verify that learned MACs are withdrawn and static and external FDB entries survive. |
 | FRR replay marker and timeout recovery | `fix/frr-replay` | Reproduce the marker failure against the current startup and sweep logic. Keep the marker fix and timeout policy independently reviewable. |
 | Drain control TAP/TUN on packet pool exhaustion | `fix/pool-exhaustion` | Extract `164f1a30` and adapt it to the current allocation and rate-limited logging paths. The trace change is already upstream. |
-| `net_virtio_user` software checksum policy | `fix/virtio-user-checksum-policy` | Adapt `1bc560f8` to current port setup and verify with the virtio-user smoke case. Compare with [#776](https://github.com/DPDK/grout/pull/776) and [#756](https://github.com/DPDK/grout/issues/756). |
+| `net_virtio_user` software checksum policy | `fix/virtio-user-checksum-policy` | Carried the checksum policy and its smoke case into the rebased integration branch. Verify on a host with `/dev/vhost-net`. Compare with [#776](https://github.com/DPDK/grout/pull/776) and [#756](https://github.com/DPDK/grout/issues/756). |
 
 ## EVPN-MH feature series
 

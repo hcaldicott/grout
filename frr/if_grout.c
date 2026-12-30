@@ -311,9 +311,11 @@ void grout_link_change(struct gr_iface *gr_if, bool new, bool startup) {
 		if (gr_bridge) {
 			struct zebra_l2info_bridge bi = {0};
 
-			// Grout bridge domains are VLAN-abstracted. Present them as
-			// VLAN-aware so FRR can associate access ports with an EVPN VNI.
-			bi.bridge.vlan_aware = true;
+			// A Grout bridge is its own SVI. Zebra only looks for the SVI
+			// on the bridge itself when the bridge is VLAN-unaware. The
+			// synthetic access VLAN reported by grout_bridge_vlan_change()
+			// is enough to associate access ports with an EVPN VNI.
+			bi.bridge.vlan_aware = false;
 			dplane_ctx_set_ifp_bridge_info(ctx, &bi);
 		}
 	} else {

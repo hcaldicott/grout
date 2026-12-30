@@ -1250,10 +1250,13 @@ enum zebra_dplane_result grout_macfdb_update_ctx(struct zebra_dplane_ctx *ctx) {
 		vlan,
 		dplane_ctx_mac_get_vtep_ip(ctx)
 	);
-	if (vlan != GROUT_BRIDGE_VLAN) {
+	// Zebra leaves the VLAN unset for remote MACs in VLAN-unaware bridges, but
+	// installs and flushes local Ethernet Segment MACs using the access VLAN of
+	// the VNI.
+	if (vlan != 0 && vlan != GROUT_BRIDGE_VLAN) {
 		gr_log_err(
 			"rejecting MAC update for VLAN %u: Grout bridge domains only accept "
-			"synthetic VLAN %u",
+			"untagged entries or synthetic VLAN %u",
 			vlan,
 			GROUT_BRIDGE_VLAN
 		);
@@ -1477,7 +1480,8 @@ static void fdb_change_cb(const void *obj, void *priv) {
 	vni = dplane_ctx_get_macfdb_read_vni(ctx);
 	mac = dplane_ctx_get_macfdb_read_mac(ctx);
 
-	if (vid != 0 && fdb->vlan_id != vid)
+	// Zebra requests the access VLAN of the VNI. Grout entries are untagged.
+	if (vid != 0 && vid != GROUT_BRIDGE_VLAN && fdb->vlan_id != vid)
 		return;
 	if (!is_zero_mac(mac) && memcmp(&fdb->mac, mac, sizeof(fdb->mac)) != 0)
 		return;

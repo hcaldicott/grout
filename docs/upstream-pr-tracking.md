@@ -11,14 +11,14 @@ with the bundled DPDK 26.11 and FRR 10.8 snapshot.
 
 | Change | PR | Status |
 | --- | --- | --- |
-| Concurrent FDB learning / QSBR self-deadlock | [#778](https://github.com/DPDK/grout/pull/778) | Draft with changes requested. The EVPN-MH branch uses the implementation merged in [#823](https://github.com/DPDK/grout/pull/823). The rebase passed functional tests. Confirmation for the six #778 FDB regression cases is pending before withdrawing the draft. |
-| Tagged ingress on native bridge parents | [#777](https://github.com/DPDK/grout/pull/777) | Merged. The upstream version preserves unmatched tags on bridge ports for transparent switching. Carry that behavior forward when extracting EVPN-MH. |
-| Guest-enabled vhost queues | [#729](https://github.com/DPDK/grout/pull/729) | Merged, including TX queue reporting. |
+| Concurrent FDB learning / QSBR self-deadlock | [#778](https://github.com/DPDK/grout/pull/778) | Closed on 30 December 2026 in favour of [#823](https://github.com/DPDK/grout/pull/823). |
+| Tagged ingress on native bridge parents | [#777](https://github.com/DPDK/grout/pull/777) | Merged. |
+| Guest-enabled vhost queues | [#729](https://github.com/DPDK/grout/pull/729) | Merged. |
 | Bundled FRR build on AlmaLinux 9 | [#727](https://github.com/DPDK/grout/pull/727) | Draft. Local `review/frr-alma9-build` is based on current upstream and addresses the requested include formatting. Bundled FRR 10.7.1 and `dplane_grout.so` build on AlmaLinux 9 aarch64 with GCC 15.2.1 and DPDK 26.11. Update the draft and rerun upstream CI. |
 | Trace-copy abandon-path coverage | [#726](https://github.com/DPDK/grout/pull/726) | Merged. |
 | Connected routes across protocol replay | [#703](https://github.com/DPDK/grout/pull/703) | Merged. |
 | Unsupported all-multicast mode | [#702](https://github.com/DPDK/grout/pull/702) | Merged. |
-| Flow hashing on ports without RSS | [#701](https://github.com/DPDK/grout/pull/701) | Merged. Use the upstream flow-hash implementation as the base for MAC ECMP. |
+| Flow hashing on ports without RSS | [#701](https://github.com/DPDK/grout/pull/701) | Merged. |
 | Trace pool exhaustion | [#700](https://github.com/DPDK/grout/pull/700) | Merged. |
 | Preserve configured bond MAC | [#699](https://github.com/DPDK/grout/pull/699) | Merged. |
 
@@ -27,6 +27,8 @@ with the bundled DPDK 26.11 and FRR 10.8 snapshot.
 | Change | Local branch | Next validation |
 | --- | --- | --- |
 | Enforce port TX MTU, including vhost-user | `review/port-tx-mtu` | Extracted the two MTU commits from `fix/port-tx-mtu` into one commit on upstream. The Linux build and all 21 unit suites passed. Re-run the vhost checks against this baseline. Earlier isolated-lab results cover 1400-byte acceptance and oversize drops. |
+| Keep static and external FDB entries over a stale learn | `evpn-mh-protodown` | A worker that missed an address can replace the entry the control plane has just inserted. Fixed with a grace period and a recheck after insertion, without a lock. Extract onto upstream `main` as its own commit. Measure bulk MAC installation from FRR first, as each new entry waits for one grace period. |
+| Release HW filter references of replaced FDB entries | `evpn-mh-protodown` | References leak when an address is learned again before its deleted entry is reclaimed. Introduced by the deferred reclamation in #823. Extract onto upstream `main` as its own commit. |
 | Withdraw learned FDB entries on link down | `fix/fdb-link-down` | The rebased bridge smoke test passed learned-MAC withdrawal and confirmed static-entry retention on a different port. Confirm static and external FDB entries survive on the affected port in the standalone PR validation. |
 | FRR replay marker and timeout recovery | `fix/frr-replay` | Reproduce the marker failure against the current startup and sweep logic. Keep the marker fix and timeout policy independently reviewable. |
 | Drain control TAP/TUN on packet pool exhaustion | `fix/pool-exhaustion` | Extract `164f1a30` and adapt it to the current allocation and rate-limited logging paths. The trace change is already upstream. |

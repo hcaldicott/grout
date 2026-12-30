@@ -27,16 +27,25 @@ and the pinned FRR 10.8 development snapshot.
 | Check | Result |
 | --- | --- |
 | Linux build | Grout, `grcli`, bundled FRR and `dplane_grout.so` built with warnings treated as errors. |
-| Unit and packaging checks | All 22 Meson unit suites and five OBS/FRR patch checks passed. |
+| Unit and packaging checks | All 23 Meson unit suites passed, including the FDB concurrency suite added after the rebase. The five OBS/FRR patch checks passed at `e93c2713`. |
 | Focused namespace smoke tests | Bridge FDB link-down, native VLAN bridging and L2 nexthop groups passed. |
 | Three-node IPv4 EVPN-MH dataplane | Passed with one stress cycle. Covered DF changes, split horizon, backup nexthops, all-active withdrawal and recovery, bgpd and Zebra restarts, full FRR restarts and bridge-port cleanup after ES removal. |
-| Pending runtime coverage | IPv6 underlay, virtio-user checksums and the six FDB regression cases from [#778](https://github.com/DPDK/grout/pull/778). |
+| Three-node IPv6 EVPN-MH dataplane | Passed with one stress cycle. |
+| L2 and EVPN smoke tests | 17 of 23 passed with the FDB fixes, including all bridge and VXLAN tests. Five need VRF support, which the Docker kernel lacks. `evpn_neigh_suppress_frr` fails with and without the FDB fixes and has not been compared with upstream. |
+| Pending runtime coverage | Virtio-user checksums and the VRF-dependent EVPN tests. |
 
 The rebased dataplane uses upstream multi-writer FDB operations and deferred
 QSBR reclamation with the bundled DPDK hash fixes. The passing bridge and
-EVPN-MH tests establish functional coverage on that implementation. Targeted
-confirmation of the original concurrent-learning and reclamation cases is
-pending. [Upstream hash fixes](https://github.com/DPDK/grout/pull/823)
+EVPN-MH tests establish functional coverage on that implementation.
+
+The [#778](https://github.com/DPDK/grout/pull/778) regression cases were adapted to [#823](https://github.com/DPDK/grout/pull/823) in
+`modules/l2/control/fdb_test.c`. They confirm that concurrent learning and
+control-plane deletion no longer deadlock. They also exposed two upstream
+issues, fixed on this branch: a stale learn could replace a static or external
+entry, and HW filter references leaked when an address was learned again before
+its deleted entry was reclaimed. The branch also clears the nexthop group of
+recycled local entries and reports link-down withdrawals without waiting for the
+ageing timer. [Upstream tracking](upstream-pr-tracking.md)
 
 ### Earlier prototype evidence
 
@@ -303,13 +312,12 @@ qualification.
 
 ## Immediate work queue
 
-1. Confirm the [#778](https://github.com/DPDK/grout/pull/778) regression cases
-   against upstream [#823](https://github.com/DPDK/grout/pull/823) before
-   withdrawing the draft. Extend L2 lifecycle coverage with concurrent FDB/NHG
+1. Submit the [FDB follow-up fixes](upstream-pr-tracking.md#local-changes-awaiting-upstream-review)
+   and investigate the `evpn_neigh_suppress_frr` failure. Extend L2 lifecycle coverage with concurrent FDB/NHG
    replacement and sanitizer stress.
 2. Extract the L2 VTEP nexthop and MAC ECMP PRs, then follow the remaining
    [upstream feature series](upstream-pr-tracking.md#evpn-mh-feature-series).
-3. Repeat IPv6-underlay and virtio-user runtime validation on the rebased
+3. Repeat virtio-user and VRF-dependent runtime validation on the rebased
    baseline. Extend protodown and restart coverage through longer failure
    cycles and Grout restart before beginning the VM migration phase.
 4. Add synthetic bridge-VLAN add/update/delete tests and complete bounded

@@ -296,10 +296,10 @@ unresolved FDB/NHG state is fail-closed, and proves a subsequent clean replay
 repairs the two-member graph without static entries.
 
 The rebased IPv4 lab passed all-active withdrawal and recovery with upstream
-multi-writer FDB updates and deferred QSBR reclamation. Direct confirmation
-of the original concurrent-learning and reclamation cases remains a separate
-validation item for [#778](https://github.com/DPDK/grout/pull/778), alongside
-broader FDB/NHG replacement stress. [Rebased lab evidence](evpn-mh-development.md#rebased-baseline)
+multi-writer FDB updates and deferred QSBR reclamation. The FDB unit
+suite covers the concurrent-learning and reclamation cases from
+[#778](https://github.com/DPDK/grout/pull/778). Broader FDB/NHG replacement
+stress remains. [Rebased lab evidence](evpn-mh-development.md#rebased-baseline)
 
 #### Acceptance tests
 

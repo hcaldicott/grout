@@ -19,6 +19,7 @@
 struct fdb_entry {
 	BASE(gr_fdb_entry);
 	uint16_t prev_iface_id;
+	bool hw_filtered; // Holds references on the bridge members HW filters.
 };
 
 // Internal bridge info structure.

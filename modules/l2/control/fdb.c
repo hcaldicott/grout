@@ -52,16 +52,60 @@ fdb_key(const uint16_t bridge_id, const uint16_t vlan_id, const struct rte_ether
 	return key;
 }
 
+static void push_mac_to_hw(struct iface *iface, const struct rte_ether_addr *mac, bool add) {
+	int ret;
+
+	if (add)
+		ret = iface_add_eth_addr(iface, mac);
+	else
+		ret = iface_del_eth_addr(iface, mac);
+	if (ret < 0) {
+		LOG(DEBUG,
+		    "failed to %s mac " ETH_F " to %s: %s",
+		    add ? "add" : "del",
+		    mac,
+		    iface->name,
+		    strerror(errno));
+	}
+}
+
+// Drop the HW filter references taken when the entry was announced, only once.
+static void fdb_remove_hw_filters(const struct iface *bridge, struct fdb_entry *fdb) {
+	const struct iface_info_bridge *br = iface_info_bridge(bridge);
+
+	if (!fdb->hw_filtered)
+		return;
+	fdb->hw_filtered = false;
+	for (unsigned i = 0; i < br->n_members; i++) {
+		// skip the interface where the MAC was learned
+		if (br->members[i]->id != fdb->iface_id)
+			push_mac_to_hw(br->members[i], &fdb->mac, false);
+	}
+}
+
 static void fdb_free_deferred(void *obj, uintptr_t pool, const struct control_queue_drain *) {
 	struct fdb_entry *fdb = obj;
 	const struct fdb_entry *cur;
+	const struct iface *bridge;
+	struct fdb_key key;
+
+	// On shutdown, interfaces and event subscribers are already gone.
+	if (fdb_hash == NULL)
+		goto free;
 
 	// The entry may have been replaced by a concurrent learn of the same
 	// address. Only notify if the address is really gone.
-	const struct fdb_key key = fdb_key(fdb->bridge_id, fdb->vlan_id, &fdb->mac);
+	key = fdb_key(fdb->bridge_id, fdb->vlan_id, &fdb->mac);
 	if (rte_hash_lookup_data(fdb_hash, &key, (void **)&cur) < 0)
 		event_push(GR_EVENT_FDB_DEL, fdb);
 
+	// Even when the address is still present, the current entry holds its own
+	// references on the HW filters. Release the ones of the old entry.
+	bridge = iface_from_id(fdb->bridge_id);
+	if (bridge != NULL)
+		fdb_remove_hw_filters(bridge, fdb);
+
+free:
 	rte_mempool_put((struct rte_mempool *)pool, fdb);
 }
 
@@ -184,6 +228,7 @@ void fdb_learn_internal(
 			return; // pool exhausted
 
 		fdb->prev_iface_id = GR_IFACE_ID_UNDEF;
+		fdb->hw_filtered = false;
 		fdb->bridge_id = bridge_id;
 		fdb->vlan_id = vlan_id;
 		fdb->mac = *mac;
@@ -230,34 +275,52 @@ void fdb_purge_iface(uint16_t iface_id) {
 	}
 }
 
+// Insert an entry owned by the control plane.
+//
+// A worker may have missed the same address before the insertion and replace the
+// new entry with a learned one. Wait until such workers are done and insert again
+// if needed. From then on, workers find an existing entry and never replace it.
+static struct fdb_entry *fdb_insert(const struct gr_fdb_entry *base) {
+	const struct fdb_key key = fdb_key(base->bridge_id, base->vlan_id, &base->mac);
+	struct fdb_entry *fdb, *cur;
+	int ret;
+
+	do {
+		if (rte_mempool_get(fdb_pool, (void **)&fdb) < 0)
+			return errno_set_null(ENOMEM);
+
+		fdb->base = *base;
+		fdb->prev_iface_id = GR_IFACE_ID_UNDEF;
+		fdb->hw_filtered = false;
+
+		if ((ret = rte_hash_add_key_data(fdb_hash, &key, fdb)) < 0) {
+			rte_mempool_put(fdb_pool, fdb);
+			return errno_set_null(-ret);
+		}
+
+		rte_rcu_qsbr_synchronize(gr_datapath_rcu(), RTE_QSBR_THRID_INVALID);
+	} while (rte_hash_lookup_data(fdb_hash, &key, (void **)&cur) < 0 || cur != fdb);
+
+	event_push(GR_EVENT_FDB_ADD, fdb);
+
+	return fdb;
+}
+
 int fdb_add_local(uint16_t bridge_id, const struct rte_ether_addr *mac) {
 	const struct fdb_key key = fdb_key(bridge_id, 0, mac);
+	const struct gr_fdb_entry base = {
+		.bridge_id = bridge_id,
+		.mac = *mac,
+		.flags = GR_FDB_F_LOCAL,
+		.iface_id = bridge_id,
+		.last_seen = gr_clock_ns(),
+	};
 	struct fdb_entry *fdb;
-	int ret;
 
 	if (rte_hash_lookup_data(fdb_hash, &key, (void **)&fdb) >= 0)
 		return errno_set(EEXIST);
 
-	if (rte_mempool_get(fdb_pool, (void **)&fdb) < 0)
-		return errno_set(ENOMEM);
-
-	fdb->prev_iface_id = GR_IFACE_ID_UNDEF;
-	fdb->bridge_id = bridge_id;
-	fdb->vlan_id = 0;
-	fdb->mac = *mac;
-	fdb->flags = GR_FDB_F_LOCAL;
-	fdb->iface_id = bridge_id;
-	memset(&fdb->vtep, 0, sizeof(fdb->vtep));
-	fdb->last_seen = gr_clock_ns();
-
-	if ((ret = rte_hash_add_key_data(fdb_hash, &key, fdb)) < 0) {
-		rte_mempool_put(fdb_pool, fdb);
-		return errno_set(-ret);
-	}
-
-	event_push(GR_EVENT_FDB_ADD, fdb);
-
-	return 0;
+	return fdb_insert(&base) == NULL ? -errno : 0;
 }
 
 int fdb_del_local(uint16_t bridge_id, const struct rte_ether_addr *mac) {
@@ -280,7 +343,6 @@ static struct api_out fdb_add(const void *request, struct api_ctx *) {
 	const struct iface *iface;
 	struct nexthop *nhg;
 	struct fdb_entry *e;
-	int ret;
 
 	if (req->fdb.flags & ~(GR_FDB_F_STATIC | GR_FDB_F_EXTERN))
 		return api_out(EINVAL, 0, NULL);
@@ -302,20 +364,12 @@ static struct api_out fdb_add(const void *request, struct api_ctx *) {
 	const struct fdb_key key = fdb_key(iface->id, req->fdb.vlan_id, &req->fdb.mac);
 
 	if (rte_hash_lookup_data(fdb_hash, &key, (void **)&e) < 0) {
-		if ((ret = rte_mempool_get(fdb_pool, (void **)&e)) < 0)
-			return api_out(-ret, 0, NULL);
+		struct gr_fdb_entry base = req->fdb;
+		base.bridge_id = iface->id;
+		base.last_seen = clock_ns();
 
-		e->prev_iface_id = GR_IFACE_ID_UNDEF;
-		e->base = req->fdb;
-		e->bridge_id = iface->id;
-		e->last_seen = clock_ns();
-
-		if ((ret = rte_hash_add_key_data(fdb_hash, &key, e)) < 0) {
-			rte_mempool_put(fdb_pool, e);
-			return api_out(-ret, 0, NULL);
-		}
-
-		event_push(GR_EVENT_FDB_ADD, e);
+		if (fdb_insert(&base) == NULL)
+			return api_out(errno, 0, NULL);
 	} else if (req->exist_ok) {
 		if (e->flags & GR_FDB_F_LOCAL)
 			return api_out(EPERM, 0, NULL);
@@ -451,26 +505,9 @@ static struct api_out fdb_config_set(const void *request, struct api_ctx *) {
 	return api_out(0, 0, NULL);
 }
 
-static void push_mac_to_hw(struct iface *iface, const struct rte_ether_addr *mac, bool add) {
-	int ret;
-
-	if (add)
-		ret = iface_add_eth_addr(iface, mac);
-	else
-		ret = iface_del_eth_addr(iface, mac);
-	if (ret < 0) {
-		LOG(DEBUG,
-		    "failed to %s mac " ETH_F " to %s: %s",
-		    add ? "add" : "del",
-		    mac,
-		    iface->name,
-		    strerror(errno));
-	}
-}
-
 static void fdb_event_cb(uint32_t event, const void *obj) {
+	struct fdb_entry *fdb = (struct fdb_entry *)obj;
 	const struct iface_info_bridge *bridge_info;
-	const struct fdb_entry *fdb = obj;
 	const struct iface *bridge;
 	struct iface *member;
 
@@ -493,6 +530,12 @@ static void fdb_event_cb(uint32_t event, const void *obj) {
 		return;
 	}
 
+	if (event == GR_EVENT_FDB_DEL) {
+		fdb_remove_hw_filters(bridge, fdb);
+		return;
+	}
+
+	fdb->hw_filtered = true;
 	bridge_info = iface_info_bridge(bridge);
 	for (unsigned i = 0; i < bridge_info->n_members; i++) {
 		member = bridge_info->members[i];
@@ -501,7 +544,7 @@ static void fdb_event_cb(uint32_t event, const void *obj) {
 		if (member->id == fdb->iface_id)
 			continue;
 
-		push_mac_to_hw(member, &fdb->mac, event != GR_EVENT_FDB_DEL);
+		push_mac_to_hw(member, &fdb->mac, true);
 	}
 }
 
@@ -525,14 +568,6 @@ void fdb_sync_hardware(const struct iface *bridge, struct iface *member, bool ad
 // a deferred RCU free (fdb_free_entry -> fdb_event_cb) which would need
 // iface_from_id() to find the bridge/member, but at this point the iface is
 // already removed from the global array by iface_destroy().
-static void fdb_remove_hw_filters(const struct iface *bridge, const struct fdb_entry *fdb) {
-	const struct iface_info_bridge *br = iface_info_bridge(bridge);
-	for (unsigned i = 0; i < br->n_members; i++) {
-		if (br->members[i]->id != fdb->iface_id)
-			push_mac_to_hw(br->members[i], &fdb->mac, false);
-	}
-}
-
 static void fdb_iface_del_cb(uint32_t /*event*/, const void *obj) {
 	const struct iface *iface = obj;
 	const struct iface *bridge;
@@ -556,14 +591,23 @@ static void fdb_iface_del_cb(uint32_t /*event*/, const void *obj) {
 static void fdb_iface_down_cb(uint32_t /*event*/, const void *obj) {
 	const struct iface *iface = obj;
 	struct fdb_entry *fdb;
+	bool deleted = false;
 	uint32_t next = 0;
 	const void *key;
 	void *data;
 
 	while (rte_hash_iterate(fdb_hash, &key, &data, &next) >= 0) {
 		fdb = data;
-		if (fdb->iface_id == iface->id && (fdb->flags & GR_FDB_F_LEARN))
+		if (fdb->iface_id == iface->id && (fdb->flags & GR_FDB_F_LEARN)) {
 			rte_hash_del_key(fdb_hash, key);
+			deleted = true;
+		}
+	}
+
+	// Report the withdrawn addresses now instead of on the next ageing tick.
+	if (deleted) {
+		rte_rcu_qsbr_synchronize(gr_datapath_rcu(), RTE_QSBR_THRID_INVALID);
+		fdb_reclaim();
 	}
 }
 
@@ -621,10 +665,15 @@ static void fdb_init(struct event_base *base) {
 }
 
 static void fdb_fini(struct event_base *) {
+	struct rte_hash *h;
+
 	if (ageing_timer != NULL)
 		event_free(ageing_timer);
 
-	rte_hash_free(fdb_hash);
+	// Entries pending in the defer queue are freed along with the hash.
+	h = fdb_hash;
+	fdb_hash = NULL;
+	rte_hash_free(h);
 	rte_mempool_free(fdb_pool);
 }
 
